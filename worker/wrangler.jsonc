@@ -1,0 +1,26 @@
+{
+    "name":  "kyle-identity-dev",
+    "main":  "src/index.js",
+    "compatibility_date":  "2026-12-01",
+    "account_id":  "1ee7e926dd9b70021ba4f1e6a599e728",
+    "vars":  {
+                 "FIREBASE_PROJECT_ID":  "kyle-dev-c7f69"
+             },
+    "d1_databases":  [
+                         {
+                             "binding":  "DB",
+                             "database_name":  "kyle-dev-identity",
+                             "database_id":  "87e7a9d8-2b73-4bb0-aa27-f46f4090e0ff"
+                         }
+                     ],
+    "ratelimits":  [
+                       {
+                           "namespace_id":  "1001",
+                           "simple":  {
+                                          "limit":  10,
+                                          "period":  60
+                                      },
+                           "name":  "REGISTER_RATE_LIMIT"
+                       }
+                   ]
+}
