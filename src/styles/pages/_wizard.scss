@@ -1,0 +1,28 @@
+
+/* KYLE · Sistema de formularios guiados */
+.wizard{max-width:620px;margin-inline:auto}
+.wizard-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.wizard-counter{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#5a5c5d;white-space:nowrap}
+.wizard-progress{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:18px 0 34px}
+.wizard-progress span{height:4px;border-radius:99px;background:#c9c6be}
+.wizard-progress span.done{background:#26282A}
+.wizard h2{font-size:clamp(31px,3vw,46px);letter-spacing:-1.8px;margin-bottom:12px}
+.wizard .sub{max-width:470px;margin-bottom:32px}
+.wizard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wizard-field{min-width:0;margin-bottom:21px}
+.wizard-field>label{display:block;font-size:13px;font-weight:700;margin-bottom:9px}
+.wizard-field .optional{font-size:12px;font-weight:400;color:#656668}
+.wizard-input-wrap{position:relative}
+.wizard-input-wrap input{display:block;width:100%;min-width:0;height:54px;border-radius:12px;border:1px solid #c9c6be;background:#faf9f6;color:#26282A;padding:0 16px;font:inherit;font-size:15px;transition:border-color .15s,box-shadow .15s}
+.wizard-input-wrap input::placeholder{color:#777977}
+.wizard-input-wrap input:focus{outline:none;border-color:#26282A;box-shadow:0 0 0 3px #26282A18}
+.wizard-input-wrap input[aria-invalid=true]{border-color:#a13e33}
+.wizard-input-wrap input[type=password],.wizard-input-wrap input[name=confirm]{padding-right:54px}
+.password-toggle{position:absolute;right:5px;top:5px;width:44px;height:44px;border:0;background:transparent;color:#26282A;border-radius:9px;cursor:pointer}
+.wizard-error{display:block;color:#9d3326;font-size:12px;margin-top:6px}
+.wizard-hint{font-size:12px;color:#656668;line-height:1.6;margin:4px 0 26px}
+.wizard-actions{display:flex;align-items:center;gap:12px;margin-top:16px}
+.wizard-next{flex:1;min-height:54px;border-radius:12px;padding:0 18px;cursor:pointer}
+.wizard-back{border:1px solid #bcb9b2;border-radius:12px;min-height:54px;padding:0 18px;background:transparent;color:#26282A;font-weight:700;cursor:pointer}
+.wizard .switch{line-height:1.7}
+@media(max-width:540px){.wizard-grid{grid-template-columns:1fr;gap:0}.wizard-actions{flex-direction:column-reverse;align-items:stretch}.wizard-next,.wizard-back{width:100%;flex:auto}.wizard-progress{margin-bottom:26px}.wizard .sub{margin-bottom:24px}}

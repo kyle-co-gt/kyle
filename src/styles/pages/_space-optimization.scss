@@ -1,0 +1,69 @@
+/* KYLE · Espaciado adaptativo global. Entrega 10.
+   Overrides intencionales sobre los módulos existentes; sin tocar lógica de negocio. */
+:root{--kyle-space-xs:6px;--kyle-space-sm:12px;--kyle-space-md:18px;--kyle-space-lg:26px;--kyle-space-xl:40px}
+/* La zona autenticada no debe generar altura extra por márgenes automáticos. */
+.layout{min-height:100dvh}
+.brand-panel{min-height:100dvh;padding:clamp(24px,3vw,42px) clamp(26px,3vw,52px)}
+.topbar{padding:clamp(16px,2vw,25px) 7%}
+.content{margin-block:auto;min-width:0}
+.auth-card,.dashboard{padding:clamp(16px,2.5vh,28px) 0}
+.auth-card h2,.dashboard h2{margin:10px 0 9px}
+.sub{margin-bottom:clamp(14px,2.4vh,24px)}
+.field{margin-bottom:14px;gap:7px}
+.switch{margin-top:16px}
+.footer{padding:14px 7%}
+/* Registro guiado: reducir scroll artificial sin perder controles táctiles. */
+.wizard{max-width:620px}
+.wizard-progress{margin:12px 0 clamp(16px,2.8vh,24px)}
+.wizard h2{font-size:clamp(29px,2.8vw,42px);line-height:1.13;margin-bottom:8px}
+.wizard .sub{margin-bottom:clamp(16px,2.5vh,23px)}
+.wizard-grid{gap:12px}
+.wizard-field{margin-bottom:clamp(12px,1.8vh,17px)}
+.wizard-field>label{margin-bottom:7px;line-height:1.35}
+.wizard-input-wrap input{height:50px}
+.password-toggle{top:3px;right:3px}
+.wizard-hint{margin:4px 0 14px;line-height:1.45}
+.wizard-actions{margin-top:12px;gap:10px}
+.wizard-next,.wizard-back{min-height:50px}
+.wizard .switch{margin-top:16px}
+/* Página comercial y selección: no usar alturas mínimas excesivas. */
+.commercial-hero{padding-bottom:clamp(24px,3vw,42px)}
+.commercial-hero-copy{padding:clamp(12px,2vw,24px) 0}
+.clients-main{padding-top:clamp(26px,4vw,56px);padding-bottom:clamp(24px,3vw,40px)}
+.clients-intro{margin-bottom:clamp(22px,3vw,40px)}
+.clients-intro h1{margin:clamp(12px,2vw,20px) 0 clamp(12px,2vw,18px)}
+.client-card{min-height:clamp(235px,25vw,300px)}
+.client-card p{margin-bottom:18px}
+.clients-outro{margin-top:clamp(22px,3vw,36px)}
+@media(min-width:850px){
+  .commercial-hero{min-height:min(660px,calc(100dvh - 90px))}
+  .commercial-hero-art{min-height:clamp(360px,58vh,590px)}
+}
+@media(max-width:850px){
+  .layout{grid-template-columns:1fr}
+  .brand-panel{min-height:0;padding:16px 6%;gap:8px}
+  .brand-mark{font-size:clamp(27px,6vw,36px)}
+  .brand-message h1{font-size:clamp(20px,4vw,26px);line-height:1.2;margin:4px 0}
+  .brand-message>p:last-child,.brand-footer{display:none}
+  .topbar{padding:14px 6%}
+  .content,.content-wide{width:min(620px,88%)}
+  .auth-card,.dashboard{padding:12px 0 24px}
+  .client-card{min-height:210px}
+  .commercial-hero-art{min-height:clamp(240px,50vw,380px)}
+}
+@media(max-width:540px){
+  .brand-panel{padding:13px 6%}
+  .brand-message{display:none}
+  .topbar{padding:12px 6%}
+  .wizard-progress{margin:10px 0 18px}
+  .wizard h2{font-size:clamp(28px,8vw,36px)}
+  .wizard-grid{grid-template-columns:1fr;gap:0}
+  .wizard-field{margin-bottom:14px}
+  .wizard-actions{flex-direction:column-reverse;align-items:stretch}
+  .wizard-next,.wizard-back{width:100%;min-height:48px}
+  .clients-main{padding-top:26px}
+  .clients-intro h1{font-size:clamp(37px,10vw,56px)}
+  .client-card{min-height:195px}
+}
+/* No comprimir el foco ni la legibilidad para ahorrar espacio. */
+@media(prefers-reduced-motion:reduce){.client-card,.profile-option{transition:none}}

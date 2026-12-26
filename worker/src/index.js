@@ -95,7 +95,62 @@ async function checkRegistrationRateLimit(env, uid) {
     return fail('Servicio temporalmente no disponible',503)
   }
 }
-async function register(request,env) {
+async function authenticate(request, requireVerified = false) {
+  const authorization = request.headers.get('Authorization') || ''
+  if (!authorization.startsWith('Bearer ')) return null
+  try {
+    const {payload} = await jwtVerify(authorization.slice(7), jwks, {
+      issuer: `https://securetoken.google.com/${PROJECT}`, audience: PROJECT, algorithms: ['RS256'],
+    })
+    if (!payload.sub || !payload.email || payload.firebase?.sign_in_provider === 'anonymous') return null
+    if (requireVerified && !isVerifiedCustomer(payload)) return null
+    return payload
+  } catch { return null }
+}
+async function pendingRegistration(request, env, action) {
+  if (env.FIREBASE_PROJECT_ID !== PROJECT) return fail('Entorno incorrecto', 500)
+  const claims = await authenticate(request, action === 'activate')
+  if (!claims) return fail(action === 'activate' ? 'Verifica tu correo e inicia sesión' : 'Inicia sesión', 401)
+  const limited = await checkRegistrationRateLimit(env, claims.sub)
+  if (limited) return limited
+  const uid = claims.sub
+  if (action === 'get') {
+    const row = await env.DB.prepare('SELECT modality, personal_json, commercial_json, expires_at FROM pending_registrations WHERE firebase_uid = ?').bind(uid).first()
+    if (!row) return fail('No hay una solicitud pendiente', 404)
+    if (row.expires_at < Date.now()) return fail('La solicitud ha vencido; contacta soporte para recuperar tu cuenta', 410)
+    return json({type: row.modality, personal: JSON.parse(row.personal_json), commercial: JSON.parse(row.commercial_json)})
+  }
+  if (action === 'create') {
+    if (claims.email_verified) return fail('Esta ruta es solo para registros nuevos pendientes', 409)
+    let data
+    try { data = await request.json() } catch { return fail('JSON inválido') }
+    if (!data || !Object.hasOwn(types, data.type)) return fail('Modalidad inválida')
+    let personal, commercial
+    try {
+      personal = normalize(data.personal, ['firstName','lastName','phone'], {firstName:80,lastName:80,phone:24})
+      commercial = normalize(data.commercial, types[data.type])
+    } catch (error) { return fail(error.message) }
+    const existing = await env.DB.prepare('SELECT modality FROM customer_ids WHERE firebase_uid = ?').bind(uid).first()
+    if (existing) return fail('Esta cuenta ya tiene modalidad', 409)
+    const pending = await env.DB.prepare('SELECT modality FROM pending_registrations WHERE firebase_uid = ?').bind(uid).first()
+    if (pending && pending.modality !== data.type) return fail('La modalidad elegida no puede cambiarse', 409)
+    await env.DB.prepare(`INSERT INTO pending_registrations (firebase_uid, modality, personal_json, commercial_json, expires_at)
+      VALUES (?, ?, ?, ?, ?) ON CONFLICT(firebase_uid) DO UPDATE SET
+      personal_json=excluded.personal_json, commercial_json=excluded.commercial_json,
+      expires_at=excluded.expires_at`).bind(uid, data.type, JSON.stringify(personal), JSON.stringify(commercial), Date.now()+30*86400000).run()
+    return json({status:'pending', modality:data.type}, 201)
+  }
+  const row = await env.DB.prepare('SELECT modality, personal_json, commercial_json, expires_at FROM pending_registrations WHERE firebase_uid = ?').bind(uid).first()
+  if (!row) return fail('No existe una solicitud pendiente; contacta soporte', 404)
+  if (row.expires_at < Date.now()) return fail('Solicitud vencida; contacta soporte', 410)
+  const synthetic = new Request(request.url, {method:'POST',headers:request.headers,
+    body:JSON.stringify({type:row.modality,personal:JSON.parse(row.personal_json),commercial:JSON.parse(row.commercial_json)})})
+  const result = await register(synthetic, env, true)
+  if (result.ok) await env.DB.prepare('DELETE FROM pending_registrations WHERE firebase_uid = ?').bind(uid).run()
+  return result
+}
+
+async function register(request,env, skipRateLimit = false) {
   if(env.FIREBASE_PROJECT_ID!==PROJECT) return fail('Configuración de entorno inválida',500)
   const authorization=request.headers.get('Authorization')||''
   if(!authorization.startsWith('Bearer ')) return fail('Inicia sesión',401)
@@ -105,8 +160,10 @@ async function register(request,env) {
     claims=verified.payload
     if (!isVerifiedCustomer(claims)) throw Error('Invalid user')
   } catch {return fail('Sesión inválida o expirada',401)}
-  const rateLimitResponse = await checkRegistrationRateLimit(env, claims.sub)
-  if (rateLimitResponse) return rateLimitResponse
+  if (!skipRateLimit) {
+    const rateLimitResponse = await checkRegistrationRateLimit(env, claims.sub)
+    if (rateLimitResponse) return rateLimitResponse
+  }
   let payload
   try {payload=await request.json()} catch {return fail('JSON inválido')}
   const type=payload?.type
@@ -159,10 +216,14 @@ export default {
     const url=new URL(request.url)
     const origin=request.headers.get('Origin')
     const allowed=new Set(['http://localhost:5173','http://127.0.0.1:5173',...(env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)])
-    const cors=origin && allowed.has(origin) ? {'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type'} : {}
-    if(request.method==='OPTIONS' && url.pathname==='/register') return new Response(null,{status:204,headers:cors})
+    const cors=origin && allowed.has(origin) ? {'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type'} : {}
+    if(request.method==='OPTIONS' && ['/register','/registration/pending','/registration/activate'].includes(url.pathname)) return new Response(null,{status:204,headers:cors})
     if(request.method==='GET' && url.pathname==='/health') return json({status:'ok',environment:'dev'})
-    if(url.pathname!=='/register' || request.method!=='POST') return fail('Ruta no disponible',404)
+    const isPending = url.pathname === '/registration/pending'
+    const isActivate = url.pathname === '/registration/activate'
+    if (!((url.pathname === '/register' && request.method === 'POST') ||
+      (isPending && ['GET','POST'].includes(request.method)) ||
+      (isActivate && request.method === 'POST'))) return fail('Ruta no disponible',404)
     const length = Number(request.headers.get('content-length') || 0)
     if (!Number.isFinite(length) || length > MAX_BODY_BYTES) return fail('Solicitud demasiado grande',413)
     if (request.body) {
@@ -170,7 +231,7 @@ export default {
       if (bytes.byteLength > MAX_BODY_BYTES) return fail('Solicitud demasiado grande',413)
       request = new Request(request, {body: bytes})
     }
-    const response=await register(request,env)
+    const response = isPending ? await pendingRegistration(request,env,request.method === 'GET' ? 'get' : 'create') : isActivate ? await pendingRegistration(request,env,'activate') : await register(request,env)
     const headers=new Headers(response.headers)
     for(const [key,value] of Object.entries(cors)) headers.set(key,value)
     return new Response(response.body,{status:response.status,headers})

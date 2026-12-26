@@ -1,0 +1,110 @@
+/* Estilos de acceso y panel inicial, migrados sin alterar selectores. */
+
+.layout{min-height:100vh;display:grid;grid-template-columns:minmax(340px,44%) 1fr}
+.brand-panel{background:#26282A;color:#fff;padding:42px 52px;display:flex;flex-direction:column;justify-content:space-between;min-height:100vh;position:relative;overflow:hidden}
+.brand-panel:after{content:'';position:absolute;width:520px;height:520px;border:1px solid #ffffff18;border-radius:50%;right:-290px;top:18%}
+.brand-mark{font:600 52px/1.12 'Literata',Georgia,serif;letter-spacing:-2px}
+.brand-mark span{color:#E6E3DC}
+.brand-message{max-width:480px;z-index:1}
+.brand-message h1{font:700 clamp(38px,4vw,64px)/1.12 'Manrope',sans-serif;letter-spacing:-2.7px;margin:18px 0 20px}
+.brand-message>p:last-child{color:#D1D0CA;font-size:17px;line-height:1.65;max-width:360px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:2.5px;color:#6A6D70}
+.brand-panel .eyebrow{color:#E6E3DC}
+.brand-footer{font-size:12px;color:#C6C4BE;letter-spacing:1px}
+.main-panel{display:flex;flex-direction:column;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:34px 7%;gap:15px}
+.wordmark{text-decoration:none;font:600 27px/1.2 'Literata',Georgia,serif;letter-spacing:-1px}
+.wordmark span{font-size:10px;vertical-align:top;margin-left:3px}
+.env-label{font-size:11px;color:#626568;text-align:right}
+.content{width:min(440px,86%);margin:auto}
+.content-wide{width:min(540px,86%)}
+.auth-card,.dashboard{padding:40px 0}
+.auth-card h2,.dashboard h2{font:800 clamp(30px,3vw,40px)/1.15 'Manrope',sans-serif;letter-spacing:-1.4px;margin:16px 0 12px}
+.sub{color:#626568;line-height:1.6;font-size:14px;margin:0 0 34px}
+.field{display:flex;flex-direction:column;gap:9px;margin:0 0 18px}
+.field span{font-size:13px;font-weight:700}
+.field input{height:50px;border:1px solid #C6C4BE;background:#fff;border-radius:9px;padding:0 14px;outline:none;width:100%}
+.field input:focus{border-color:#26282A;box-shadow:0 0 0 3px #26282A1a}
+.primary,.secondary{height:50px;border-radius:9px;font-size:14px;font-weight:700;transition:background .2s}
+.primary{background:#26282A;border:1px solid #26282A;color:#fff}
+.primary:hover{background:#3B3D3F}
+.secondary{background:#fff;border:1px solid #C6C4BE;color:#222}
+.secondary:hover{background:#F3F1EB}
+.full{width:100%}
+button:disabled{opacity:.6;cursor:wait}
+.form-extra{text-align:right;margin:-2px 0 22px;font-size:13px}
+.form-extra a,.switch a{font-weight:700;color:#26282A;text-decoration:none}
+.form-extra a:hover,.switch a:hover{text-decoration:underline}
+.divider-text{display:flex;align-items:center;gap:16px;color:#626568;font-size:12px;margin:25px 0}
+.divider-text:before,.divider-text:after{content:'';height:1px;background:#C6C4BE;flex:1}
+.switch{text-align:center;color:#626568;font-size:13px;margin:26px 0 0}
+.footer{padding:22px 7%;font-size:11px;color:#626568;text-align:center}
+.alert{padding:13px 15px;border-radius:9px;margin:0 0 24px;font-size:13px;line-height:1.5;background:#F3F1EB;color:#26282A}
+.alert.error{background:#fff0ed;color:#9d3326}
+.alert.success{background:#e8f4e7;color:#26282A}
+.profile{display:flex;align-items:center;gap:15px;background:#fff;border:1px solid #C6C4BE;border-radius:12px;padding:17px;margin-bottom:18px}
+.avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#E6E3DC;color:#26282A;font-weight:800}
+.profile strong,.profile span{display:block}
+.profile span{font-size:13px;color:#626568;margin-top:5px;overflow-wrap:anywhere}
+.status-line{font-size:13px;margin:20px 0;display:flex;align-items:center;gap:9px}
+.dot{width:8px;height:8px;border-radius:50%;background:#626568}
+.upcoming{background:#F3F1EB;padding:22px;border-radius:12px;margin:24px 0}
+.upcoming strong{font-size:15px}
+.upcoming p{font-size:13px;color:#626568;line-height:1.6;margin:10px 0 0}
+.dashboard .secondary{margin-bottom:10px}
+.loading{color:#777;text-align:center;padding:60px 0}
+@media(max-width:850px){.layout{grid-template-columns:1fr}
+.brand-panel{min-height:220px;padding:25px 7%}
+.brand-mark{font-size:40px}
+.brand-message h1{font-size:27px;letter-spacing:-1px;margin:9px 0}
+.brand-message>p:last-child,.brand-footer{display:none}
+.brand-panel:after{width:250px;height:250px;right:-100px;top:-100px}
+.topbar{padding:24px 7%}
+.content{width:min(440px,86%)}
+.auth-card,.dashboard{padding:30px 0 50px}
+}
+@media(max-width:440px){.env-label{font-size:9px}
+.brand-message h1{font-size:24px}
+.auth-card h2,.dashboard h2{font-size:30px}
+}
+
+
+/* Iconografía aprobada: Font Awesome. */
+button .fa-solid, button .fa-regular, button .fa-brands { margin-right: .45rem; }
+
+/* Sistema responsive y accesibilidad — KYLE */
+:root { color-scheme: light; }
+body { min-width: 320px; }
+.brand-mark, .wordmark { font-weight: 600; }
+.brand-mark span { color: inherit; }
+.field input { min-width: 0; color: #26282A; }
+.field input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #26282A; outline-offset: 3px; }
+.brand-panel a:focus-visible { outline-color: #E6E3DC; }
+.primary { color: #E6E3DC; }
+.secondary { background: #F8F7F3; }
+.main-panel { background: #E6E3DC; }
+@media (max-width: 850px) {
+  .layout { min-height: 100dvh; }
+  .brand-panel { min-height: 190px; }
+  .content { width: min(520px, 88%); }
+}
+@media (max-width: 440px) {
+  .brand-panel { min-height: 155px; padding: 22px 6%; }
+  .brand-message h1 { font-size: clamp(20px, 6vw, 26px); }
+  .topbar { padding: 20px 6%; }
+  .content, .content-wide { width: 88%; }
+  .auth-card, .dashboard { padding: 20px 0 34px; }
+  .auth-card h2, .dashboard h2 { font-size: clamp(26px, 8vw, 32px); }
+  .env-label { max-width: 45%; overflow-wrap: anywhere; }
+  .footer { padding: 18px 6%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+.account-link{display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #26282A;border-radius:9px;padding:14px;color:#26282A;text-decoration:none;font-weight:700;margin:18px 0;min-height:48px}
+.account-link:hover{background:#F3F1EB}
+.account-email{display:flex;flex-direction:column;gap:5px;margin:4px 0 24px;overflow-wrap:anywhere}
+.account-email strong{font-size:13px}
+.account-email span{font-size:14px}
+.account-email small{color:#626568;line-height:1.5}
