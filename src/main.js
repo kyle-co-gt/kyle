@@ -1,60 +1,79 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+import {
+  firebaseApp,
+  auth,
+  db,
+  appEnvironment,
+  firebaseConfig,
+} from './firebase.js'
 
-<div class="ticks"></div>
+const app = document.querySelector('#app')
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+const diagnostics = [
+  ['Aplicación', 'KYLE'],
+  ['Entorno', appEnvironment.toUpperCase()],
+  ['Firebase Project', firebaseConfig.projectId],
+  ['Firebase App', firebaseApp.name],
+  ['Authentication', auth ? 'SDK inicializado' : 'No disponible'],
+  ['Firestore', db ? 'SDK inicializado' : 'No disponible'],
+]
 
-<div class="ticks"></div>
-<section id="spacer"></section>
+app.innerHTML = `
+  <main style="
+    max-width: 680px;
+    margin: 64px auto;
+    padding: 32px;
+    font-family: system-ui, sans-serif;
+    color: #171717;
+    background: #ffffff;
+    border-radius: 16px;
+  ">
+    <p style="font-size: 12px; letter-spacing: 3px;">
+      KYLE / SYSTEM
+    </p>
+
+    <h1 style="font-size: 36px; margin-bottom: 8px;">
+      KYLE
+    </h1>
+
+    <p style="color: #666; margin-bottom: 32px;">
+      Diagnóstico inicial de infraestructura
+    </p>
+
+    <div id="diagnostics"></div>
+
+    <p style="
+      margin-top: 32px;
+      font-size: 13px;
+      color: #666;
+    ">
+      Esta pantalla comprueba la inicialización del SDK.
+      No realiza operaciones de lectura o escritura
+      en Firestore ni autentica usuarios.
+    </p>
+  </main>
 `
 
-setupCounter(document.querySelector('#counter'))
+const container = document.querySelector('#diagnostics')
+
+for (const [label, value] of diagnostics) {
+  const row = document.createElement('div')
+
+  row.style.cssText = `
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid #e5e5e5;
+    font-size: 14px;
+  `
+
+  const labelElement = document.createElement('span')
+  labelElement.textContent = label
+
+  const valueElement = document.createElement('strong')
+  valueElement.textContent = value
+
+  row.append(labelElement, valueElement)
+  container.append(row)
+}
