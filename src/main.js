@@ -1,19 +1,23 @@
 import './styles/main.scss'
 import '@fortawesome/fontawesome-free/css/all.min.css'
 import { auth } from './firebase.js'
+import { isEmailActionRoute } from './app/emailActionConfig.js'
+import { mountEmailAction } from './pages/auth/emailAction.js'
 import { escapeHtml } from './utils/escapeHtml.js'
 import { errorMessages } from './app/authErrors.js'
 import { registrationType, slugByType, isPublicRoute, profileLabels, profileDescriptions, profileIcons, profileFields, optionalFields } from './app/registrationConfig.js'
 import {
   onAuthStateChanged, createUserWithEmailAndPassword,
   signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider,
-  sendPasswordResetEmail, signOut, sendEmailVerification, applyActionCode, checkActionCode,
+  sendPasswordResetEmail, signOut, sendEmailVerification,
 } from 'firebase/auth'
 import { loadCustomerAccount, saveCustomerAccount } from './services/customerAccount.js'
 import { PROFILE_TYPES, loadCommercialProfiles } from './services/commercialProfiles.js'
 import { createPendingRegistration, getPendingRegistration, activatePendingRegistration } from './services/registration.js'
 
 const root = document.querySelector('#app')
+const emailActionPage = isEmailActionRoute(window.location.pathname)
+auth.languageCode = 'es'
 const googleProvider = new GoogleAuthProvider()
 let currentUser = null
 let authReady = false
@@ -55,14 +59,11 @@ function shell(content, compact = false) {
 }
 function message() { return notice ? `<div role="status" class="alert ${noticeType}">${escapeHtml(notice)}</div>` : '' }
 function render() {
+  if (emailActionPage) return
   if (!authReady) { shell('<div class="loading">Comprobando sesión…</div>'); return }
   const path = route()
   if (!currentUser && !isPublicRoute(path)) { navigate('/login'); return }
   if (currentUser && path.startsWith('/registro/')) { navigate('/verificacion-pendiente'); return }
-  if (path === '/verificar') {
-    shell(`<div class="auth-card verify-card"><p class="eyebrow">SEGURIDAD KYLE</p><h2>Confirma tu correo.</h2><p class="sub">Estamos validando tu enlace de forma segura.</p>${message()}<div class="loading" id="verification-status">Procesando verificación…</div><p class="switch"><a href="/login">Volver a KYLE</a></p></div>`)
-    return
-  }
   if (path === '/verificacion-pendiente' || (path === '/panel' && currentUser && !account?.customerId && !accountLoading)) {
     const verified = Boolean(currentUser?.emailVerified)
     shell(`<div class="auth-card verify-card"><div class="verify-symbol"><i class="fa-solid ${verified ? 'fa-circle-check' : 'fa-envelope-open-text'}"></i></div><p class="eyebrow">REGISTRO KYLE · ${verified ? 'ACTIVACIÓN' : 'VERIFICACIÓN'}</p><h2>${verified ? 'Tu correo está confirmado.' : 'Revisa tu correo.'}</h2><p class="sub">${verified ? 'Ya podemos activar tu cuenta comercial con la modalidad que elegiste.' : 'Enviamos un enlace de verificación a tu correo. Revisa también Spam o Promociones.'}</p><p class="verify-address">${escapeHtml(currentUser?.email || '')}</p>${message()}<button type="button" class="primary full" data-action="${verified ? 'activate-pending' : 'refresh-verification'}" ${busy ? 'disabled' : ''}>${verified ? 'Activar mi cuenta KYLE' : 'Ya verifiqué mi correo'}</button>${!verified ? '<button type="button" class="secondary full" data-action="verify">Reenviar correo</button>' : ''}<p class="switch"><a href="/login">Ingresar con otra cuenta</a> · <a href="/clientes">Conocer modalidades</a></p></div>`, true)
@@ -188,7 +189,9 @@ root.addEventListener('submit', (event) => {
       try { await sendEmailVerification(credential.user) } catch (error) { console.warn('[KYLE] Verification email unavailable', error?.code) }
     }
     if (form.dataset.form === 'reset') {
-      await sendPasswordResetEmail(auth, email)
+      try { await sendPasswordResetEmail(auth, email) } catch (error) {
+        if (error?.code !== 'auth/user-not-found') throw error
+      }
       setNotice('Si la cuenta admite recuperación por correo, recibirás instrucciones.', 'success')
     }
   })
@@ -223,6 +226,7 @@ root.addEventListener('click', (event) => {
 })
 // SPA History API: intercept same-origin internal links, preserving modifier-clicks.
 root.addEventListener('click', (event) => {
+  if (emailActionPage) return
   const link = event.target.closest('a[href]')
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank' || link.hasAttribute('download')) return
   const url = new URL(link.href, window.location.href)
@@ -236,27 +240,10 @@ if (window.location.hash.startsWith('#/')) {
   const oldPath = window.location.hash.slice(1)
   window.history.replaceState({}, '', oldPath)
 }
-if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('[KYLE PWA]', err)))
-async function processEmailAction() {
-  if (route() !== '/verificar') return
-  const params = new URLSearchParams(window.location.search)
-  const code = params.get('oobCode')
-  if (params.get('mode') !== 'verifyEmail' || !code) {
-    setNotice('El enlace no es válido. Solicita uno nuevo desde KYLE.', 'error'); return
-  }
-  try {
-    await checkActionCode(auth, code)
-    await applyActionCode(auth, code)
-    window.history.replaceState({}, '', '/verificar')
-    if (auth.currentUser) { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true) }
-    notice = 'Correo confirmado correctamente. Continúa para activar tu cuenta.'
-    noticeType = 'success'
-    navigate(auth.currentUser ? '/verificacion-pendiente' : '/login', {preserveNotice:true})
-  } catch {
-    window.history.replaceState({}, '', '/verificar')
-    setNotice('El enlace venció o ya fue utilizado. Ingresa a KYLE para revisar tu cuenta.', 'error')
-  }
-}
+if (!emailActionPage && 'serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('[KYLE PWA]', err)))
+if (emailActionPage) {
+  mountEmailAction(root)
+} else {
 onAuthStateChanged(auth, (user) => {
   const request = ++accountRequest
   currentUser = user
@@ -268,7 +255,6 @@ onAuthStateChanged(auth, (user) => {
   profilesLoading = Boolean(user)
   profilesError = ''
   render()
-  if (route() === '/verificar') processEmailAction()
   if (user) loadCommercialProfiles(user.uid).then((data) => {
     if (request !== accountRequest) return
     profiles = data
@@ -293,3 +279,4 @@ onAuthStateChanged(auth, (user) => {
   })
 }, showError)
 render()
+}
