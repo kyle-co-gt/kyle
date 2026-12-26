@@ -15,7 +15,7 @@ dist-ssr/
 coverage/
 *.local
 
-# Private environment files
+# Environment variables
 .env
 .env.*
 !.env.example
@@ -25,7 +25,7 @@ coverage/
 .wrangler/
 .firebase/
 
-# Editor directories and files
+# Editor and operating system
 .vscode/*
 !.vscode/extensions.json
 .idea/
