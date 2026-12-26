@@ -1,0 +1,8 @@
+
+{
+  "projects": {
+    "default": "kyle-dev-c7f69",
+    "dev": "kyle-dev-c7f69",
+    "prod": "kyle-prod-3e36c"
+  }
+}
