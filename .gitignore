@@ -36,3 +36,13 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# KYLE Worker - archivos sensibles
+worker/.dev.vars
+worker/.dev.vars.*
+worker/.env
+worker/.env.*
+worker/*service-account*.json
+worker/*firebase-adminsdk*.json
+worker/*credentials*.json
+worker/*secrets*.json

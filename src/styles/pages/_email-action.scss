@@ -1,0 +1,10 @@
+.email-action-layout { min-height: 100dvh; display: flex; flex-direction: column; background: #E6E3DC; }
+.email-action-main { flex: 1; display: grid; place-items: center; padding: 24px 6%; }
+.email-action-card { width: min(100%, 460px); text-align: center; }
+.email-action-card .field { text-align: left; }
+.email-action-card .verify-address { overflow-wrap: anywhere; }
+.email-action-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.email-action-toggle { display: flex; align-items: center; gap: 8px; text-align: left; font-size: 13px; margin: 0 0 20px; }
+.email-action-error { color: #9d3326; font-size: 13px; text-align: left; }
+.email-action-status, .email-action-footer { color: #626568; font-size: 13px; }
+.email-action-footer { padding: 20px 6%; text-align: center; }

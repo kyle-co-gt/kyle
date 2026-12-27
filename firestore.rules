@@ -1,8 +1,76 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedInOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validCustomerFields(data) {
+      return data.keys().hasOnly(['firstName', 'lastName', 'phone', 'createdAt', 'updatedAt', 'customerId', 'modality'])
+        && data.keys().hasAll(['firstName', 'lastName', 'phone', 'createdAt', 'updatedAt', 'customerId', 'modality'])
+        && data.firstName is string && data.firstName.size() > 0 && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() > 0 && data.lastName.size() <= 80
+        && data.phone is string && data.phone.size() <= 24
+        && data.createdAt is timestamp && data.updatedAt is timestamp
+        && data.customerId is string && data.customerId.matches('^[0-9]{5}$')
+        && data.modality in ['POD', 'MAY', 'DRP'];
+    }
+
+    match /customerAccounts/{uid} {
+      allow get: if signedInOwner(uid);
+      allow list: if false;
+      allow create: if false; // Callable backend only.
+      allow update: if signedInOwner(uid)
+        && validCustomerFields(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['firstName', 'lastName', 'phone', 'updatedAt'])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+
+      // Commercial profile ownership is scoped to the authenticated UID.
+      // Profile documents cannot be edited or deleted from the client after activation.
+      match /commercialProfiles/{profileId} {
+        function allowedType() {
+          return profileId in ['POD', 'MAY', 'DRP'];
+        }
+        function profileKeys() {
+          return profileId == 'POD'
+            ? ['type','status','businessName','businessType','socialLink','productDescription','createdAt','updatedAt']
+            : profileId == 'MAY'
+            ? ['type','status','businessName','buyerType','productInterest','estimatedVolume','createdAt','updatedAt']
+            : ['type','status','businessName','salesChannel','experience','categoryInterest','createdAt','updatedAt'];
+        }
+        function validFields() {
+          let d = request.resource.data;
+          return d.keys().hasAll(profileKeys()) && d.keys().hasOnly(profileKeys())
+            && d.type == profileId && d.status == 'active'
+            && d.createdAt == request.time && d.updatedAt == request.time
+            && d.businessName is string && d.businessName.size() > 0 && d.businessName.size() <= 120
+            && (profileId != 'POD' || (
+              d.businessType is string && d.businessType.size() > 0 && d.businessType.size() <= 120
+              && d.socialLink is string && d.socialLink.size() <= 120
+              && d.productDescription is string && d.productDescription.size() > 0 && d.productDescription.size() <= 120))
+            && (profileId != 'MAY' || (
+              d.buyerType is string && d.buyerType.size() > 0 && d.buyerType.size() <= 120
+              && d.productInterest is string && d.productInterest.size() > 0 && d.productInterest.size() <= 120
+              && d.estimatedVolume is string && d.estimatedVolume.size() > 0 && d.estimatedVolume.size() <= 120))
+            && (profileId != 'DRP' || (
+              d.salesChannel is string && d.salesChannel.size() > 0 && d.salesChannel.size() <= 120
+              && d.experience is string && d.experience.size() <= 120
+              && d.categoryInterest is string && d.categoryInterest.size() > 0 && d.categoryInterest.size() <= 120));
+        }
+        allow get, list: if signedInOwner(uid);
+        allow create: if false; // Callable backend only.
+        allow update, delete: if false;
+      }
+    }
+
+    match /customerIds/{customerId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

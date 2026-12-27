@@ -1,0 +1,1 @@
+{"name":"kyle-identity-worker","private":true,"type":"module","scripts":{"dev":"wrangler dev","deploy:dev":"wrangler deploy"},"dependencies":{"jose":"^6.0.0"},"devDependencies":{"wrangler":"^4.177.0"}}
