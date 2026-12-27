@@ -8,7 +8,7 @@ import { errorMessages } from './app/authErrors.js'
 import { registrationType, slugByType, isPublicRoute, profileLabels, profileDescriptions, profileIcons, profileFields, optionalFields } from './app/registrationConfig.js'
 import {
   onAuthStateChanged, createUserWithEmailAndPassword,
-  signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider,
+  signInWithEmailAndPassword,
   sendPasswordResetEmail, signOut, sendEmailVerification,
 } from 'firebase/auth'
 import { loadCustomerAccount, saveCustomerAccount } from './services/customerAccount.js'
@@ -18,7 +18,6 @@ import { createPendingRegistration, getPendingRegistration, activatePendingRegis
 const root = document.querySelector('#app')
 const emailActionPage = isEmailActionRoute(window.location.pathname)
 auth.languageCode = 'es'
-const googleProvider = new GoogleAuthProvider()
 let currentUser = null
 let authReady = false
 let busy = false
@@ -81,7 +80,7 @@ function render() {
     return
   }
   if (path === '/panel' && currentUser) {
-    shell(`<div class="dashboard"><p class="eyebrow">PORTAL KYLE</p><h2>Bienvenido a tu espacio.</h2><div class="profile"><div class="avatar">${escapeHtml((currentUser.email || 'K')[0].toUpperCase())}</div><div><strong>${escapeHtml(currentUser.displayName || 'Cuenta KYLE')}</strong><span>${escapeHtml(currentUser.email || 'Cuenta Google')}</span></div></div><div class="status-line"><span class="dot"></span>${currentUser.emailVerified ? 'Correo verificado' : 'Correo pendiente de verificación'}</div>${!currentUser.emailVerified ? '<button type="button" class="secondary full" data-action="verify"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Enviar correo de verificación</button><button type="button" class="secondary full" data-action="refresh-verification">Ya verifiqué mi correo</button>' : ''}<a class="account-link" href="/cuenta"><i class="fa-regular fa-user" aria-hidden="true"></i> Administrar mi cuenta</a><div class="upcoming"><strong>ID de cliente: ${escapeHtml(account?.customerId || "Pendiente")}</strong><p>Modalidad: ${escapeHtml(profileLabels[account?.modality] || "Pendiente de registro")}. Cada cuenta mantiene una sola modalidad.</p></div>${message()}<button class="primary full" type="button" data-action="logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Cerrar sesión</button></div>`, true)
+    shell(`<div class="dashboard"><p class="eyebrow">PORTAL KYLE</p><h2>Bienvenido a tu espacio.</h2><div class="profile"><div class="avatar">${escapeHtml((currentUser.email || 'K')[0].toUpperCase())}</div><div><strong>${escapeHtml(currentUser.displayName || 'Cuenta KYLE')}</strong><span>${escapeHtml(currentUser.email || 'Cuenta KYLE')}</span></div></div><div class="status-line"><span class="dot"></span>${currentUser.emailVerified ? 'Correo verificado' : 'Correo pendiente de verificación'}</div>${!currentUser.emailVerified ? '<button type="button" class="secondary full" data-action="verify"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Enviar correo de verificación</button><button type="button" class="secondary full" data-action="refresh-verification">Ya verifiqué mi correo</button>' : ''}<a class="account-link" href="/cuenta"><i class="fa-regular fa-user" aria-hidden="true"></i> Administrar mi cuenta</a><div class="upcoming"><strong>ID de cliente: ${escapeHtml(account?.customerId || "Pendiente")}</strong><p>Modalidad: ${escapeHtml(profileLabels[account?.modality] || "Pendiente de registro")}. Cada cuenta mantiene una sola modalidad.</p></div>${message()}<button class="primary full" type="button" data-action="logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Cerrar sesión</button></div>`, true)
     return
   }
   if (path === '/') {
@@ -114,7 +113,7 @@ function render() {
     shell(`<div class="auth-card"><p class="eyebrow">RECUPERAR ACCESO</p><h2>Restablece tu contraseña.</h2><p class="sub">Te enviaremos un enlace si el correo corresponde a una cuenta compatible.</p>${message()}<form data-form="reset">${input('email', 'Correo electrónico', 'email', 'email')}<button class="primary full" ${busy ? 'disabled' : ''}>${busy ? 'Procesando…' : 'Enviar enlace'}</button></form><p class="switch"><a href="/login">Volver al inicio de sesión</a></p></div>`)
     return
   }
-  shell(`<div class="auth-card"><p class="eyebrow">ACCESO A LA PLATAFORMA</p><h2>Bienvenido de nuevo.</h2><p class="sub">Inicia sesión para continuar con KYLE.</p>${message()}<form data-form="login">${input('email', 'Correo electrónico', 'email', 'email')}${input('password', 'Contraseña', 'password', 'current-password')}<div class="form-extra"><a href="/recuperar">¿Olvidaste tu contraseña?</a></div><button class="primary full" ${busy ? 'disabled' : ''}>${busy ? 'Procesando…' : 'Iniciar sesión'}</button></form><div class="divider-text">o continúa con</div><button class="secondary full" data-action="google" ${busy ? 'disabled' : ''}><i class="fa-brands fa-google" aria-hidden="true"></i> Continuar con Google</button><p class="switch">¿No tienes cuenta? <a href="/clientes">Elige tu modalidad</a></p></div>`)
+  shell(`<div class="auth-card"><p class="eyebrow">ACCESO A LA PLATAFORMA</p><h2>Bienvenido de nuevo.</h2><p class="sub">Inicia sesión para continuar con KYLE.</p>${message()}<form data-form="login">${input('email', 'Correo electrónico', 'email', 'email')}${input('password', 'Contraseña', 'password', 'current-password')}<div class="form-extra"><a href="/recuperar">¿Olvidaste tu contraseña?</a></div><button class="primary full" ${busy ? 'disabled' : ''}>${busy ? 'Procesando…' : 'Iniciar sesión'}</button></form><p class="switch">¿No tienes cuenta? <a href="/clientes">Elige tu modalidad</a></p></div>`)
 }
 async function execute(action) {
   if (busy) return
@@ -205,7 +204,6 @@ root.addEventListener('click', (event) => {
     if (input) { const visible = input.type === 'password'; input.type = visible ? 'text' : 'password'; const button = event.target.closest('button'); button.setAttribute('aria-pressed',String(visible)); button.setAttribute('aria-label',visible?'Ocultar contraseña':'Mostrar contraseña'); button.querySelector('i').className = visible ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye' }
     return
   }
-  if (action === 'google') execute(async () => { await signInWithPopup(auth, googleProvider); navigate('/panel') })
   if (action === 'logout') execute(async () => { await signOut(auth); navigate('/login') })
   if (action === 'refresh-verification' && currentUser) execute(async () => {
     await currentUser.reload()
