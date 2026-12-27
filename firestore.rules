@@ -6,6 +6,18 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function isEmployee(uid) {
+      return exists(/databases/$(database)/documents/employees/$(uid));
+    }
+
+    // Provisioning is privileged only; the browser cannot grant itself a role.
+    match /employees/{uid} {
+      allow get: if signedInOwner(uid)
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'password';
+      allow list, create, update, delete: if false;
+    }
+
     function validCustomerFields(data) {
       return data.keys().hasOnly(['firstName', 'lastName', 'phone', 'createdAt', 'updatedAt', 'customerId', 'modality'])
         && data.keys().hasAll(['firstName', 'lastName', 'phone', 'createdAt', 'updatedAt', 'customerId', 'modality'])
@@ -18,10 +30,10 @@ service cloud.firestore {
     }
 
     match /customerAccounts/{uid} {
-      allow get: if signedInOwner(uid);
+      allow get: if signedInOwner(uid) && !isEmployee(uid);
       allow list: if false;
       allow create: if false; // Callable backend only.
-      allow update: if signedInOwner(uid)
+      allow update: if signedInOwner(uid) && !isEmployee(uid)
         && validCustomerFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['firstName', 'lastName', 'phone', 'updatedAt'])
@@ -61,7 +73,7 @@ service cloud.firestore {
               && d.experience is string && d.experience.size() <= 120
               && d.categoryInterest is string && d.categoryInterest.size() > 0 && d.categoryInterest.size() <= 120));
         }
-        allow get, list: if signedInOwner(uid);
+        allow get, list: if signedInOwner(uid) && !isEmployee(uid);
         allow create: if false; // Callable backend only.
         allow update, delete: if false;
       }

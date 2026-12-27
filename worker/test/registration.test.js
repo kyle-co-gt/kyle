@@ -101,3 +101,13 @@ test('registration rate limit handles allowed, blocked and unavailable requests'
     console.error = originalError
   }
 })
+test('employee lookup denies all existing identities and fails closed on service errors', async () => {
+  const original = globalThis.fetch
+  try {
+    for (const status of [200,404,403,503]) {
+      globalThis.fetch = async () => new Response('',{status})
+      if (status === 200 || status === 404) assert.equal(await __test.employeeExists('token','uid'),status === 200)
+      else await assert.rejects(__test.employeeExists('token','uid'))
+    }
+  } finally { globalThis.fetch = original }
+})

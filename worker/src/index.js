@@ -37,6 +37,19 @@ async function getAccessToken(env) {
   if (!response.ok) throw new Error('No se pudo autenticar con Firestore')
   return (await response.json()).access_token
 }
+async function employeeExists(token, uid) {
+  const url=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/employees/${encodeURIComponent(uid)}`
+  const response=await fetch(url,{headers:{Authorization:`Bearer ${token}`}})
+  if (response.status===404) return false
+  if (!response.ok) throw new Error('No se pudo comprobar la identidad interna')
+  return true
+}
+async function customerIdentityGate(env, uid) {
+  try {
+    return await employeeExists(await getAccessToken(env), uid)
+      ? fail('Cuenta interna no admitida en el registro comercial',403) : null
+  } catch { return fail('No se pudo comprobar la identidad',503) }
+}
 async function firestoreGet(env,token,uid) {
   const url=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/customerAccounts/${encodeURIComponent(uid)}`
   const r=await fetch(url,{headers:{Authorization:`Bearer ${token}`}})
@@ -114,6 +127,8 @@ async function pendingRegistration(request, env, action) {
   const limited = await checkRegistrationRateLimit(env, claims.sub)
   if (limited) return limited
   const uid = claims.sub
+  const identityGate = await customerIdentityGate(env, uid)
+  if (identityGate) return identityGate
   if (action === 'get') {
     const row = await env.DB.prepare('SELECT modality, personal_json, commercial_json, expires_at FROM pending_registrations WHERE firebase_uid = ?').bind(uid).first()
     if (!row) return fail('No hay una solicitud pendiente', 404)
@@ -174,6 +189,8 @@ async function register(request,env, skipRateLimit = false) {
     commercial=normalize(payload.commercial,types[type])
   } catch(e) {return fail(e.message)}
   const uid=claims.sub
+  const identityGate=await customerIdentityGate(env, uid)
+  if (identityGate) return identityGate
   // D1's UNIQUE(firebase_uid) makes repeated calls idempotent, even if Firestore failed previously.
   let existing=await env.DB.prepare('SELECT customer_id, modality, status FROM customer_ids WHERE firebase_uid = ?').bind(uid).first()
   if(existing && existing.modality!==type) return fail('La modalidad de esta cuenta es permanente',409)
@@ -238,4 +255,4 @@ export default {
   }
 }
 
-export const __test = { checkRegistrationRateLimit, isVerifiedCustomer, secureRandomInt, normalize, firestoreCreate, firestoreProfileGet, firestoreCreateProfile }
+export const __test = { employeeExists, checkRegistrationRateLimit, isVerifiedCustomer, secureRandomInt, normalize, firestoreCreate, firestoreProfileGet, firestoreCreateProfile }

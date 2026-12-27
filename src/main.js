@@ -2,7 +2,7 @@ import './styles/main.scss'
 import '@fortawesome/fontawesome-free/css/all.min.css'
 import { auth } from './firebase.js'
 import { isEmailActionRoute } from './app/emailActionConfig.js'
-import { mountEmailAction } from './pages/auth/emailAction.js'
+import { mountEmailAction } from './pages/emailAction.js'
 import { escapeHtml } from './utils/escapeHtml.js'
 import { errorMessages } from './app/authErrors.js'
 import { registrationType, slugByType, isPublicRoute, profileLabels, profileDescriptions, profileIcons, profileFields, optionalFields } from './app/registrationConfig.js'
@@ -15,6 +15,11 @@ import { loadCustomerAccount, saveCustomerAccount } from './services/customerAcc
 import { PROFILE_TYPES, loadCommercialProfiles } from './services/commercialProfiles.js'
 import { createPendingRegistration, getPendingRegistration, activatePendingRegistration } from './services/registration.js'
 
+if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) {
+  import('./pages/adminAccess.js').then(({ mountAdminAccess }) => mountAdminAccess(document.querySelector('#app'))).catch(() => {
+    document.querySelector('#app').textContent = 'No se pudo cargar el acceso interno.'
+  })
+} else {
 const root = document.querySelector('#app')
 const emailActionPage = isEmailActionRoute(window.location.pathname)
 auth.languageCode = 'es'
@@ -277,4 +282,6 @@ onAuthStateChanged(auth, (user) => {
   })
 }, showError)
 render()
+}
+
 }
