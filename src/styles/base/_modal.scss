@@ -1,0 +1,20 @@
+@use '../abstracts/variables' as v;
+.k-modal {
+  color: v.$color-text;
+  background: #fff;
+  border: 1px solid #d5d3ce;
+  border-radius: 12px;
+  padding: 0;
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  box-shadow: 0 20px 65px #26282a26;
+}
+.k-modal::backdrop { background: #26282a70; }
+body:has(.k-modal[open]) { overflow: hidden; }
+.k-modal .k-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #e4e2de; }
+.k-modal .k-modal-body { padding: 20px 24px; }
+.k-modal .k-modal-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 16px 24px; border-top: 1px solid #e4e2de; }
+@media (max-width: v.$breakpoint-mobile) {
+  .k-modal .k-modal-header, .k-modal .k-modal-body, .k-modal .k-modal-footer { padding: 16px; }
+}
