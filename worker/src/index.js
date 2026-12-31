@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, SignJWT, importPKCS8 } from 'jose'
+import { handleAdminEmployees } from './adminEmployees.js'
 
 const PROJECT = 'kyle-dev-c7f69'
 const MAX_BODY_BYTES = 16_000
@@ -25,17 +26,45 @@ function normalize(input,keys,limits={}) {
 const sv = value => ({stringValue:value})
 const ts = () => ({timestampValue:new Date().toISOString()})
 function documentFields(data) {return Object.fromEntries(Object.entries(data).map(([k,v])=>[k,sv(v)]))}
-async function getAccessToken(env) {
-  if (!env.GOOGLE_CLIENT_EMAIL || !env.GOOGLE_PRIVATE_KEY) throw new Error('Faltan secretos de servicio')
-  const key=await importPKCS8(env.GOOGLE_PRIVATE_KEY.replace(/\\n/g,'\n'),'RS256')
+async function getAccessToken(env, scope = 'https://www.googleapis.com/auth/datastore') {
+  if (!['https://www.googleapis.com/auth/datastore','https://www.googleapis.com/auth/identitytoolkit'].includes(scope)) throw new Error('Scope inválido')
+  const forAuth = scope === 'https://www.googleapis.com/auth/identitytoolkit'
+  const clientEmail = forAuth ? env.GOOGLE_AUTH_CLIENT_EMAIL : env.GOOGLE_CLIENT_EMAIL
+  const privateKey = forAuth ? env.GOOGLE_AUTH_PRIVATE_KEY : env.GOOGLE_PRIVATE_KEY
+  const label = forAuth ? 'AUTH_OAUTH' : 'DATASTORE_OAUTH'
+  let stage = 'SECRET_CHECK'
+  try {
+  if (!clientEmail || !privateKey) throw new Error('Faltan secretos de servicio')
+  stage = 'KEY_IMPORT'
+  const key=await importPKCS8(privateKey.replace(/\\n/g,'\n'),'RS256')
   const now=Math.floor(Date.now()/1000)
-  const assertion=await new SignJWT({scope:'https://www.googleapis.com/auth/datastore'})
-    .setProtectedHeader({alg:'RS256',typ:'JWT'}).setIssuer(env.GOOGLE_CLIENT_EMAIL)
-    .setSubject(env.GOOGLE_CLIENT_EMAIL).setAudience('https://oauth2.googleapis.com/token')
+  stage = 'ASSERTION_SIGN'
+  const assertion=await new SignJWT({scope})
+    .setProtectedHeader({alg:'RS256',typ:'JWT'}).setIssuer(clientEmail)
+    .setSubject(clientEmail).setAudience('https://oauth2.googleapis.com/token')
     .setIssuedAt(now).setExpirationTime(now+3600).sign(key)
+  stage = 'TOKEN_TRANSPORT'
   const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})})
-  if (!response.ok) throw new Error('No se pudo autenticar con Firestore')
-  return (await response.json()).access_token
+  stage = 'TOKEN_HTTP'
+  if (!response.ok) { console.warn(`[ADMIN_AUTH_REV04] ${label}_HTTP_${response.status}`); throw new Error('No se pudo autenticar con Firestore') }
+  stage = 'TOKEN_JSON'
+  const token = (await response.json()).access_token
+  if (typeof token !== 'string' || !token) throw new Error('Token de servicio no disponible')
+  return token
+  } catch (error) { console.warn(`[ADMIN_AUTH_REV04] ${label}_${stage}_FAILED`); throw error }
+}
+async function employeeExists(token, uid) {
+  const url=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/employees/${encodeURIComponent(uid)}`
+  const response=await fetch(url,{headers:{Authorization:`Bearer ${token}`}})
+  if (response.status===404) return false
+  if (!response.ok) throw new Error('No se pudo comprobar la identidad interna')
+  return true
+}
+async function customerIdentityGate(env, uid) {
+  try {
+    return await employeeExists(await getAccessToken(env), uid)
+      ? fail('Cuenta interna no admitida en el registro comercial',403) : null
+  } catch { return fail('No se pudo comprobar la identidad',503) }
 }
 async function firestoreGet(env,token,uid) {
   const url=`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/customerAccounts/${encodeURIComponent(uid)}`
@@ -82,7 +111,8 @@ function secureRandomInt(max) {
   do { crypto.getRandomValues(bytes) } while (bytes[0] >= limit)
   return bytes[0] % max
 }
-function isVerifiedCustomer(claims) { return !!claims && typeof claims.sub === 'string' && !!claims.sub && typeof claims.email === 'string' && !!claims.email && claims.email_verified === true && claims.firebase?.sign_in_provider !== 'anonymous' }
+function isReservedEmployeeIdentity(claims) { return typeof claims?.sub === 'string' && claims.sub.startsWith('emp_') || typeof claims?.email === 'string' && claims.email.toLowerCase().endsWith('@staff.kyle.invalid') }
+function isVerifiedCustomer(claims) { return !isReservedEmployeeIdentity(claims) && !!claims && typeof claims.sub === 'string' && !!claims.sub && typeof claims.email === 'string' && !!claims.email && claims.email_verified === true && claims.firebase?.sign_in_provider !== 'anonymous' }
 async function checkRegistrationRateLimit(env, uid) {
   try {
     const result = await env.REGISTER_RATE_LIMIT.limit({key: uid})
@@ -111,9 +141,12 @@ async function pendingRegistration(request, env, action) {
   if (env.FIREBASE_PROJECT_ID !== PROJECT) return fail('Entorno incorrecto', 500)
   const claims = await authenticate(request, action === 'activate')
   if (!claims) return fail(action === 'activate' ? 'Verifica tu correo e inicia sesión' : 'Inicia sesión', 401)
+  if (isReservedEmployeeIdentity(claims)) return fail('Cuenta interna no admitida en el registro comercial',403)
   const limited = await checkRegistrationRateLimit(env, claims.sub)
   if (limited) return limited
   const uid = claims.sub
+  const identityGate = await customerIdentityGate(env, uid)
+  if (identityGate) return identityGate
   if (action === 'get') {
     const row = await env.DB.prepare('SELECT modality, personal_json, commercial_json, expires_at FROM pending_registrations WHERE firebase_uid = ?').bind(uid).first()
     if (!row) return fail('No hay una solicitud pendiente', 404)
@@ -174,6 +207,8 @@ async function register(request,env, skipRateLimit = false) {
     commercial=normalize(payload.commercial,types[type])
   } catch(e) {return fail(e.message)}
   const uid=claims.sub
+  const identityGate=await customerIdentityGate(env, uid)
+  if (identityGate) return identityGate
   // D1's UNIQUE(firebase_uid) makes repeated calls idempotent, even if Firestore failed previously.
   let existing=await env.DB.prepare('SELECT customer_id, modality, status FROM customer_ids WHERE firebase_uid = ?').bind(uid).first()
   if(existing && existing.modality!==type) return fail('La modalidad de esta cuenta es permanente',409)
@@ -217,11 +252,13 @@ export default {
     const origin=request.headers.get('Origin')
     const allowed=new Set(['http://localhost:5173','http://127.0.0.1:5173',...(env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)])
     const cors=origin && allowed.has(origin) ? {'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type'} : {}
-    if(request.method==='OPTIONS' && ['/register','/registration/pending','/registration/activate'].includes(url.pathname)) return new Response(null,{status:204,headers:cors})
+    const adminAction = ['/admin/employees/create','/admin/employees/update','/admin/employees/reset','/admin/employees/bootstrap','/admin/employees/login','/admin/employees/change','/admin/employees/owner-recovery'].includes(url.pathname) ? url.pathname.split('/').at(-1) : null
+    if(adminAction && origin && !allowed.has(origin)) return fail('Origen no autorizado',403)
+    if(request.method==='OPTIONS' && (adminAction || ['/register','/registration/pending','/registration/activate'].includes(url.pathname))) return new Response(null,{status:204,headers:cors})
     if(request.method==='GET' && url.pathname==='/health') return json({status:'ok',environment:'dev'})
     const isPending = url.pathname === '/registration/pending'
     const isActivate = url.pathname === '/registration/activate'
-    if (!((url.pathname === '/register' && request.method === 'POST') ||
+    if (!((adminAction && request.method === 'POST') || (url.pathname === '/register' && request.method === 'POST') ||
       (isPending && ['GET','POST'].includes(request.method)) ||
       (isActivate && request.method === 'POST'))) return fail('Ruta no disponible',404)
     const length = Number(request.headers.get('content-length') || 0)
@@ -231,11 +268,11 @@ export default {
       if (bytes.byteLength > MAX_BODY_BYTES) return fail('Solicitud demasiado grande',413)
       request = new Request(request, {body: bytes})
     }
-    const response = isPending ? await pendingRegistration(request,env,request.method === 'GET' ? 'get' : 'create') : isActivate ? await pendingRegistration(request,env,'activate') : await register(request,env)
+    const response = adminAction ? await handleAdminEmployees(request,env,adminAction,{project:PROJECT,authenticate,getAccessToken,checkRegistrationRateLimit,json,fail}) : isPending ? await pendingRegistration(request,env,request.method === 'GET' ? 'get' : 'create') : isActivate ? await pendingRegistration(request,env,'activate') : await register(request,env)
     const headers=new Headers(response.headers)
     for(const [key,value] of Object.entries(cors)) headers.set(key,value)
     return new Response(response.body,{status:response.status,headers})
   }
 }
 
-export const __test = { checkRegistrationRateLimit, isVerifiedCustomer, secureRandomInt, normalize, firestoreCreate, firestoreProfileGet, firestoreCreateProfile }
+export const __test = { employeeExists, checkRegistrationRateLimit, isVerifiedCustomer, secureRandomInt, normalize, firestoreCreate, firestoreProfileGet, firestoreCreateProfile }

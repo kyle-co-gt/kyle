@@ -1,7 +1,7 @@
 import { applyActionCode, checkActionCode, confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth'
-import { auth, firebaseConfig } from '../../firebase.js'
-import { parseEmailAction } from '../../app/emailActionConfig.js'
-import { escapeHtml } from '../../utils/escapeHtml.js'
+import { auth, firebaseConfig } from '../firebase.js'
+import { parseEmailAction } from '../app/emailActionConfig.js'
+import { escapeHtml } from '../utils/escapeHtml.js'
 
 export async function mountEmailAction(root) {
   const action = parseEmailAction(window.location.search, firebaseConfig.apiKey)

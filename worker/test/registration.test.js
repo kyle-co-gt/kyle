@@ -101,3 +101,20 @@ test('registration rate limit handles allowed, blocked and unavailable requests'
     console.error = originalError
   }
 })
+test('employee lookup denies all existing identities and fails closed on service errors', async () => {
+  const original = globalThis.fetch
+  try {
+    for (const status of [200,404,403,503]) {
+      globalThis.fetch = async () => new Response('',{status})
+      if (status === 200 || status === 404) assert.equal(await __test.employeeExists('token','uid'),status === 200)
+      else await assert.rejects(__test.employeeExists('token','uid'))
+    }
+  } finally { globalThis.fetch = original }
+})
+
+test('reserved employee namespace cannot activate commercial identity even with a verified token', () => {
+  const claims = {sub:'firebase-uid-test',email:'customer@example.com',email_verified:true,firebase:{sign_in_provider:'password'}}
+  assert.equal(__test.isVerifiedCustomer({...claims,sub:'emp_00000000-0000-4000-8000-000000000001'}),false)
+  assert.equal(__test.isVerifiedCustomer({...claims,email:'random@STAFF.KYLE.INVALID'}),false)
+  assert.equal(__test.isVerifiedCustomer(claims),true)
+})

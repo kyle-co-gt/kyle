@@ -4,7 +4,9 @@
     "compatibility_date":  "2026-12-01",
     "account_id":  "1ee7e926dd9b70021ba4f1e6a599e728",
     "vars":  {
-                 "FIREBASE_PROJECT_ID":  "kyle-dev-c7f69"
+                 "FIREBASE_PROJECT_ID":  "kyle-dev-c7f69",
+                 "ADMIN_EMPLOYEES_ENABLED":  "true",
+                 "ADMIN_OWNER_UID":  "Vp7gmKj7RsQLWnThz1xgtuGMrxs1"
              },
     "d1_databases":  [
                          {

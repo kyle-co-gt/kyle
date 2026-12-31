@@ -6,6 +6,141 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function isEmployee(uid) {
+      return exists(/databases/$(database)/documents/employees/$(uid));
+    }
+
+    // Organization management is DEV-only by deployment procedure; no operational data is exposed.
+    function employeePath(uid) { return /databases/$(database)/documents/employees/$(uid); }
+    function rolePath(id) { return /databases/$(database)/documents/adminRoles/$(id); }
+    function areaPath(id) { return /databases/$(database)/documents/adminAreas/$(id); }
+    function teamPath(id) { return /databases/$(database)/documents/adminTeams/$(id); }
+    function auditPath(id) { return /databases/$(database)/documents/adminAudit/$(id); }
+    function validEmployeeSession(d) {
+      return !d.keys().hasAny(['sessionRevokedAt']) ||
+        (d.sessionRevokedAt is timestamp && request.auth.token.auth_time is int
+          && request.auth.token.auth_time * 1000 > d.sessionRevokedAt.toMillis());
+    }
+    // DEV primary owner uses the verified real mailbox. Other internal identities
+    // must carry a Worker-issued custom session version; a raw password token is insufficient.
+    function primaryOwner(uid) { return uid == 'Vp7gmKj7RsQLWnThz1xgtuGMrxs1'; }
+    function ownerIdentity(d) {
+      return primaryOwner(request.auth.uid) && d.role == 'owner'
+        && d.get('employeeId','00001') == '00001'
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function payrollIdentity(d) {
+      return !primaryOwner(request.auth.uid) && d.role != 'owner'
+        && d.get('employeeId','').matches('^[0-9]{5}$')
+        && !(d.employeeId in ['00000','00001'])
+        && request.auth.token.firebase.sign_in_provider == 'custom'
+        && request.auth.token.get('kyleEmployeeSession',0) is int
+        && request.auth.token.get('kyleEmployeeSession',0) > 0;
+    }
+    function currentPayrollSession(d) {
+      return payrollIdentity(d) && d.get('mustChangePassword',true) == false
+        && d.get('sessionVersion',0) is int
+        && d.sessionVersion == request.auth.token.kyleEmployeeSession;
+    }
+    function internal() {
+      return request.auth != null && exists(employeePath(request.auth.uid))
+        && get(employeePath(request.auth.uid)).data.status == 'active'
+        && get(employeePath(request.auth.uid)).data.email == request.auth.token.email
+        && ((ownerIdentity(get(employeePath(request.auth.uid)).data)
+          && validEmployeeSession(get(employeePath(request.auth.uid)).data))
+          || currentPayrollSession(get(employeePath(request.auth.uid)).data));
+    }
+    function owner() { return internal() && primaryOwner(request.auth.uid) && get(employeePath(request.auth.uid)).data.role == 'owner'; }
+    function recentOwner() {
+      return owner() && request.auth.token.auth_time is int
+        && request.auth.token.auth_time > 0
+        && request.auth.token.auth_time * 1000 <= request.time.toMillis() + 30000
+        && request.time.toMillis() - request.auth.token.auth_time * 1000 <= 1800000;
+    }
+    function permission(p) {
+      let r = get(employeePath(request.auth.uid)).data.role;
+      return owner() || (r != 'owner' && exists(rolePath(r))
+        && get(rolePath(r)).data.status == 'active' && p in get(rolePath(r)).data.permissions);
+    }
+    function permitted(p) { return internal() && permission(p); }
+    function validId(id) { return id is string && id.matches('^[A-Za-z0-9_-]{1,80}$'); }
+    function validStatus(s) { return s in ['active', 'suspended']; }
+    function validName(n) { return n is string && n.size() > 0 && n.size() <= 100; }
+    function audited(c, id, action) {
+      let a = request.resource.data.lastAuditId;
+      return validId(a) && request.resource.data.updatedAt == request.time
+        && !exists(auditPath(a)) && existsAfter(auditPath(a))
+        && getAfter(auditPath(a)).data.actorUid == request.auth.uid
+        && getAfter(auditPath(a)).data.targetCollection == c
+        && getAfter(auditPath(a)).data.targetId == id
+        && getAfter(auditPath(a)).data.action == action
+        && getAfter(auditPath(a)).data.at == request.time;
+    }
+    function areaFields(d) {
+      return d.keys().hasAll(['name','status','lastAuditId','updatedAt']) && d.keys().hasOnly(['name','status','lastAuditId','updatedAt'])
+        && validName(d.name) && validStatus(d.status);
+    }
+    function teamFields(d) {
+      return d.keys().hasAll(['name','status','areaId','lastAuditId','updatedAt']) && d.keys().hasOnly(['name','status','areaId','lastAuditId','updatedAt'])
+        && validName(d.name) && validStatus(d.status) && validId(d.areaId) && exists(areaPath(d.areaId));
+    }
+    function roleFields(d) {
+      return d.keys().hasAll(['name','status','permissions','lastAuditId','updatedAt']) && d.keys().hasOnly(['name','status','permissions','lastAuditId','updatedAt'])
+        && validName(d.name) && validStatus(d.status) && d.permissions is list
+        && d.permissions.size() <= 5 && d.permissions.hasOnly(['employees.read','areas.read','teams.read','roles.read','audit.read']);
+    }
+    match /employees/{uid} {
+      // A revoked collaborator may observe only their own existing profile, so the shell
+      // can close immediately; no raw password session or other UID can read it.
+      allow get: if (signedInOwner(uid) && resource.data.email == request.auth.token.email
+        && (ownerIdentity(resource.data) || payrollIdentity(resource.data))) || permitted('employees.read');
+      allow list: if permitted('employees.read');
+      // Employee writes require the DEV Worker, including revocation and atomic audit.
+      allow create, update, delete: if false;
+    }
+    match /adminEmployeeOperations/{id} {
+      allow read, write: if false;
+    }
+    match /adminCounters/{id} { allow read, write: if false; }
+    match /employeePayroll/{id} { allow read, write: if false; }
+    match /employeeCredentials/{id} { allow read, write: if false; }
+    match /adminAreas/{id} {
+      allow get, list: if permitted('areas.read');
+      allow create: if owner() && validId(id) && areaFields(request.resource.data) && audited('adminAreas',id,'create');
+      allow update: if owner() && validId(id) && areaFields(request.resource.data) && audited('adminAreas',id,'update');
+      allow delete: if false;
+    }
+    match /adminTeams/{id} {
+      allow get, list: if permitted('teams.read');
+      allow create: if owner() && validId(id) && teamFields(request.resource.data) && audited('adminTeams',id,'create');
+      allow update: if owner() && validId(id) && teamFields(request.resource.data) && request.resource.data.areaId == resource.data.areaId && audited('adminTeams',id,'update');
+      allow delete: if false;
+    }
+    match /adminRoles/{id} {
+      allow get: if permitted('roles.read') || (internal() && get(employeePath(request.auth.uid)).data.role == id);
+      allow list: if permitted('roles.read');
+      allow create: if recentOwner() && validId(id) && id != 'owner' && roleFields(request.resource.data) && audited('adminRoles',id,'create');
+      allow update: if recentOwner() && validId(id) && id != 'owner' && roleFields(request.resource.data) && audited('adminRoles',id,'update');
+      allow delete: if false;
+    }
+    function auditTarget(d, id) {
+      let p = /databases/$(database)/documents/$(d.targetCollection)/$(d.targetId);
+      return existsAfter(p) && getAfter(p).data.lastAuditId == id
+        && getAfter(p).data.updatedAt == request.time
+        && ((d.action == 'create' && !exists(p)) || (d.action == 'update' && exists(p)
+          && get(p).data.get('lastAuditId', '') != id));
+    }
+    match /adminAudit/{id} {
+      allow get, list: if permitted('audit.read');
+      allow create: if owner() && validId(id)
+        && request.resource.data.keys().hasOnly(['actorUid','targetCollection','targetId','action','at'])
+        && request.resource.data.actorUid == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.targetCollection in ['adminAreas','adminTeams','adminRoles']
+        && validId(request.resource.data.targetId) && auditTarget(request.resource.data,id);
+      allow update, delete: if false;
+    }
+
     function validCustomerFields(data) {
       return data.keys().hasOnly(['firstName', 'lastName', 'phone', 'createdAt', 'updatedAt', 'customerId', 'modality'])
         && data.keys().hasAll(['firstName', 'lastName', 'phone', 'createdAt', 'updatedAt', 'customerId', 'modality'])
@@ -18,10 +153,10 @@ service cloud.firestore {
     }
 
     match /customerAccounts/{uid} {
-      allow get: if signedInOwner(uid);
+      allow get: if signedInOwner(uid) && !isEmployee(uid);
       allow list: if false;
       allow create: if false; // Callable backend only.
-      allow update: if signedInOwner(uid)
+      allow update: if signedInOwner(uid) && !isEmployee(uid)
         && validCustomerFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['firstName', 'lastName', 'phone', 'updatedAt'])
@@ -61,7 +196,7 @@ service cloud.firestore {
               && d.experience is string && d.experience.size() <= 120
               && d.categoryInterest is string && d.categoryInterest.size() > 0 && d.categoryInterest.size() <= 120));
         }
-        allow get, list: if signedInOwner(uid);
+        allow get, list: if signedInOwner(uid) && !isEmployee(uid);
         allow create: if false; // Callable backend only.
         allow update, delete: if false;
       }
