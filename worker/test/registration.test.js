@@ -111,3 +111,10 @@ test('employee lookup denies all existing identities and fails closed on service
     }
   } finally { globalThis.fetch = original }
 })
+
+test('reserved employee namespace cannot activate commercial identity even with a verified token', () => {
+  const claims = {sub:'firebase-uid-test',email:'customer@example.com',email_verified:true,firebase:{sign_in_provider:'password'}}
+  assert.equal(__test.isVerifiedCustomer({...claims,sub:'emp_00000000-0000-4000-8000-000000000001'}),false)
+  assert.equal(__test.isVerifiedCustomer({...claims,email:'random@STAFF.KYLE.INVALID'}),false)
+  assert.equal(__test.isVerifiedCustomer(claims),true)
+})

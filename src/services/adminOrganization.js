@@ -9,7 +9,7 @@ export async function loadOrganization(key) {
   return snap.docs.map(d => ({ ...d.data(), id: d.id }))
 }
 export async function saveOrganization(key, id, data, uid) {
-  if (!['employees', 'areas', 'teams', 'roles'].includes(key) || (key === 'employees' && !id)) throw new Error('Operación inválida')
+  if (!['areas', 'teams', 'roles'].includes(key)) throw new Error('Operación inválida')
   const target = id ? doc(db, names[key], id) : doc(collection(db, names[key]))
   const audit = doc(collection(db, 'adminAudit'))
   const batch = writeBatch(db)
